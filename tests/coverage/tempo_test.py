@@ -31,7 +31,7 @@ def test_tempo():
     bath = oqupy.Bath(0.5 * oqupy.operators.sigma("z"), correlations)
     initial_state = oqupy.operators.spin_dm("z+")
 
-    tempo_param_A = oqupy.TempoParameters(0.1, 1.0e-5, None, 5, name="rough-A")
+    tempo_param_A = oqupy.TempoParameters(dt=0.1, epsrel=1.0e-5, dkmax=5, name="rough-A")
     # With degeneracy checks off
     tempo_sys_A = oqupy.Tempo(system=system,
                               bath=bath,
@@ -84,7 +84,7 @@ def test_tempo_bad_input():
     bath = oqupy.Bath(0.5 * oqupy.operators.sigma("z"), correlations)
     initial_state = oqupy.operators.spin_dm("z+")
 
-    tempo_param_A = oqupy.TempoParameters(0.1, 1.0e-5, None, 5, name="rough-A")
+    tempo_param_A = oqupy.TempoParameters(dt=0.1, epsrel=1.0e-5, dkmax=5, name="rough-A")
     with pytest.raises(TypeError):
         tempo_sys_A = oqupy.Tempo(system=system,
                                   bath=bath,
