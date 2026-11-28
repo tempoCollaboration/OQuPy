@@ -17,7 +17,7 @@ from oqupy.base_api import BaseAPIClass
 from oqupy.ace_bath import AceMode
 from oqupy.backends.ace_backend import AceBackend
 from oqupy.operators import left_right_super
-from oqupy.process_tensor import FileProcessTensor, SimpleProcessTensor
+from oqupy.process_tensor import FileProcessTensor, SimpleProcessTensorFinite
 from oqupy.util import get_progress
 
 
@@ -125,7 +125,7 @@ class Ace(BaseAPIClass):
     parameters : AceParameters
         Time step, compression threshold and merge method.
     process_tensor_file : str, path-like or bool, optional
-        None/False returns SimpleProcessTensor; a path returns a writable
+        None/False returns SimpleProcessTensorFinite; a path returns a writable
         FileProcessTensor; True creates a temporary FileProcessTensor.
         File output persists the result but computation still uses memory.
     overwrite : bool
@@ -209,7 +209,7 @@ class Ace(BaseAPIClass):
                 "description": self.description}
             destination = self._process_tensor_file
             if destination is None or destination is False:
-                process_tensor = SimpleProcessTensor(**options)
+                process_tensor = SimpleProcessTensorFinite(**options)
             else:
                 process_tensor = FileProcessTensor(
                     mode="overwrite" if self._overwrite else "write",
@@ -267,7 +267,7 @@ def import_ace_process_tensor(tensors, hilbert_space_dimension, dt,
 
     Returns
     -------
-    SimpleProcessTensor
+    SimpleProcessTensorFinite
         A native tensor with OQuPy trace caps. Conversion copies the arrays
         and does not recompress or correct the original calculation.
     """
@@ -299,7 +299,7 @@ def import_ace_process_tensor(tensors, hilbert_space_dimension, dt,
     if not converted or previous_bond != 1:
         raise ValueError(
             "Legacy MPO must be nonempty with unit boundary bonds.")
-    process_tensor = SimpleProcessTensor(
+    process_tensor = SimpleProcessTensorFinite(
         hilbert_space_dimension=dimension, dt=dt, transform_in=transform_in,
         transform_out=transform_out, name=name, description=description)
     for step, tensor in enumerate(converted):
