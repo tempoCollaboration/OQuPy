@@ -291,10 +291,11 @@ class SimpleProcessTensor(BaseProcessTensor):
         Get the effective step for the _mpo_tensors and _cap_tensors lists
         when there's a repeating cell.
         """
-        if self.repeating_cell is None:
+        cell = self.repeating_cell
+        if cell is None:
             k = step
         else:
-            n, l = self.repeating_cell[0], self.repeating_cell[1]
+            n, l = cell
             k = step if step < n else n + ((step-n) % l)
         return k
 
