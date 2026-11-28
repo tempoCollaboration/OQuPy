@@ -27,7 +27,7 @@ def test_tempo_parameters():
         dkmax=None,
         add_correlation_time=None,
         liouvillian_epsrel=2.0e-5,
-        subdiv_limit=None,
+        liouvillian_subdiv_limit=None,
         name="rough",
         description="bla")
     str(tempo_param)
@@ -38,7 +38,7 @@ def test_tempo_parameters():
     assert tempo_param.dkmax == None
     assert tempo_param.add_correlation_time == None
     assert tempo_param.liouvillian_epsrel == 2.0e-5
-    assert tempo_param.subdiv_limit == None
+    assert tempo_param.liouvillian_subdiv_limit == None
     assert tempo.TempoParameters(dt=0.1, epsrel=1.0e-5, rank=7).rank == 7
     with pytest.raises(AttributeError):
         tempo_param.dt = 0.05
@@ -57,7 +57,7 @@ def test_tempo_parameters():
     with pytest.raises(AttributeError):
         del tempo_param.rank
     with pytest.raises(AttributeError):
-        tempo_param.subdiv_limit = 256
+        tempo_param.liouvillian_subdiv_limit = 256
     with pytest.raises(AttributeError):
         del tempo_param.liouvillian_subdiv_limit
     with pytest.raises(AttributeError):
@@ -88,8 +88,8 @@ def _make_params(**kwargs):
     (dict(add_correlation_time=-99), ValueError),
     (dict(liouvillian_epsrel="x"), TypeError),
     (dict(liouvillian_epsrel=-2.0e-6), ValueError),
-    (dict(subdiv_limit="x"), TypeError),
-    (dict(subdiv_limit=-1), ValueError),
+    (dict(liouvillian_subdiv_limit="x"), TypeError),
+    (dict(liouvillian_subdiv_limit=-1), ValueError),
 ])
 def test_tempo_parameters_bad_input(bad_input, error):
     with pytest.raises(error):
