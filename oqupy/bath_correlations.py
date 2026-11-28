@@ -22,9 +22,10 @@ from scipy import integrate
 
 from oqupy.base_api import BaseAPIClass
 from oqupy.config import INTEGRATE_EPSREL, SUBDIV_LIMIT
+from oqupy.config import BATH_EPSREL, BATH_SUBDIV_LIMIT, OMEGA_TAU_THRESHOLD
 from oqupy.util import check_true
 
-#np.seterr(all='warn')
+
 # --- spectral density classes ------------------------------------------------
 
 class BaseCorrelations(BaseAPIClass):
@@ -33,8 +34,8 @@ class BaseCorrelations(BaseAPIClass):
     def correlation(
             self,
             tau: ArrayLike,
-            epsrel: Optional[float] = INTEGRATE_EPSREL,
-            subdiv_limit: Optional[int] = SUBDIV_LIMIT) -> ArrayLike:
+            epsrel: Optional[float] = BATH_EPSREL,
+            subdiv_limit: Optional[int] = BATH_SUBDIV_LIMIT) -> ArrayLike:
         r"""
         Auto-correlation function.
 
@@ -49,16 +50,16 @@ class BaseCorrelations(BaseAPIClass):
 
         Parameters
         ----------
-        tau : ndarray
+        tau: ndarray
             Time difference :math:`\tau`
-        epsrel : float
-            Relative error tolerance.
+        epsrel: float
+            Relative error tolerance for numerical integration.
         subdiv_limit: int
             Maximal number of interval subdivisions for numerical integration.
 
         Returns
         -------
-        correlation : ndarray
+        correlation: ndarray
             The auto-correlation function :math:`C(\tau)` at time :math:`\tau`.
         """
         raise NotImplementedError(
@@ -70,8 +71,8 @@ class BaseCorrelations(BaseAPIClass):
             time_1: float,
             time_2: Optional[float] = None,
             shape: Optional[Text] = 'square',
-            epsrel: Optional[float] = INTEGRATE_EPSREL,
-            subdiv_limit: Optional[int] = SUBDIV_LIMIT) -> complex:
+            epsrel: Optional[float] = BATH_EPSREL,
+            subdiv_limit: Optional[int] = BATH_SUBDIV_LIMIT) -> complex:
         r"""
         2D integrals of the correlation function
 
@@ -91,24 +92,24 @@ class BaseCorrelations(BaseAPIClass):
 
         Parameters
         ----------
-        delta : float
+        delta: float
             Length of integration intervals.
-        time_1 : float
+        time_1: float
             Lower bound of integration interval of :math:`dt'`.
-        time_2 : float
+        time_2: float
             Upper bound of integration interval of :math:`dt'` for `shape` =
             ``'rectangle'``.
-        shape : str (default = ``'square'``)
+        shape: str (default = ``'square'``)
             The shape of the 2D integral. Shapes are: {``'square'``,
             ``'upper-triangle'``, ``'rectangle'``}
-        epsrel : float
-            Relative error tolerance.
+        epsrel: float
+            Relative error tolerance for numerical integration.
         subdiv_limit: int
             Maximal number of interval subdivisions for numerical integration.
 
         Returns
         -------
-        integral : float
+        integral: float
             The numerical value for the two dimensional integral
             :math:`\eta_\mathrm{shape}`.
         """
@@ -132,7 +133,7 @@ class CustomCorrelations(BaseCorrelations):
 
     Parameters
     ----------
-    correlation_function : callable
+    correlation_function: callable
         The correlation function :math:`C`.
     name: str
         An optional name for the correlations.
@@ -143,6 +144,8 @@ class CustomCorrelations(BaseCorrelations):
     def __init__(
             self,
             correlation_function: Callable[[float], float],
+            epsrel: Optional[float] = BATH_EPSREL,
+            subdiv_limit: Optional[int] = BATH_SUBDIV_LIMIT,
             name: Optional[Text] = None,
             description: Optional[Text] = None) -> None:
         """Creates a CustomCorrelations object. """
@@ -155,6 +158,9 @@ class CustomCorrelations(BaseCorrelations):
             raise AssertionError("Correlation function must be vectorizable " \
                                  + "and must return float.") from e
         self.correlation_function = tmp_correlation_function
+
+        self.epsrel = epsrel
+        self.subdiv_limit = subdiv_limit
 
         super().__init__(name, description)
 
@@ -182,17 +188,18 @@ class CustomCorrelations(BaseCorrelations):
 
         Parameters
         ----------
-        tau : ndarray
+        tau: ndarray
             Time difference :math:`\tau`
-        epsrel : float
-            Relative error tolerance (has no effect here).
-        subdiv_limit : int
+        epsrel: float
+            Relative error tolerance for numerical integration
+            (has no effect here).
+        subdiv_limit: int
             Maximal number of interval subdivisions for numerical integration
             (has no effect here).
 
         Returns
         -------
-        correlation : ndarray
+        correlation: ndarray
             The auto-correlation function :math:`C(\tau)` at time :math:`\tau`.
         """
         return self.correlation_function(tau)
@@ -204,8 +211,8 @@ class CustomCorrelations(BaseCorrelations):
             time_1: float,
             time_2: Optional[float] = None,
             shape: Optional[Text] = 'square',
-            epsrel: Optional[float] = INTEGRATE_EPSREL,
-            subdiv_limit: Optional[int] = SUBDIV_LIMIT) -> complex:
+            epsrel: Optional[float] = None,
+            subdiv_limit: Optional[int] = None) -> complex:
         r"""
         2D integrals of the correlation function
 
@@ -225,27 +232,32 @@ class CustomCorrelations(BaseCorrelations):
 
         Parameters
         ----------
-        delta : float
+        delta: float
             Length of integration intervals.
-        time_1 : float
+        time_1: float
             Lower bound of integration interval of :math:`dt'`.
-        time_2 : float
+        time_2: float
             Upper bound of integration interval of :math:`dt'` for `shape` =
             ``'rectangle'``.
-        shape : str (default = ``'square'``)
+        shape: str (default = ``'square'``)
             The shape of the 2D integral. Shapes are: {``'square'``,
             ``'upper-triangle'``, ``'rectangle'``}
-        epsrel : float
-            Relative error tolerance.
+        epsrel: float
+            Relative error tolerance for numerical integration.
         subdiv_limit: int
             Maximal number of interval subdivisions for numerical integration.
 
         Returns
         -------
-        integral : float
+        integral: float
             The numerical value for the two dimensional integral
             :math:`\eta_\mathrm{shape}`.
         """
+        if epsrel is None:
+            epsrel = self.epsrel
+        if subdiv_limit is None:
+            subdiv_limit = self.subdiv_limit
+
         c_real = lambda y, x: np.real(self.correlation(x - y))
         c_imag = lambda y, x: np.imag(self.correlation(x - y))
 
@@ -353,15 +365,22 @@ class CustomSD(BaseCorrelations):
 
     Parameters
     ----------
-    j_function : callable
+    j_function: callable
         The spectral density :math:`j` without the cutoff.
-    cutoff : float
+    cutoff: float
         The cutoff frequency :math:`\omega_c`.
-    cutoff_type : str (default = ``'exponential'``)
+    cutoff_type: str (default = ``'exponential'``)
         The cutoff type. Types are: {``'hard'``, ``'exponential'``,
         ``'gaussian'``}
     temperature: float
         The environment's temperature.
+    epsrel: float
+        Relative error tolerance for numerical integration.
+    subdiv_limit: int
+        Maximal number of interval subdivisions for numerical integration.
+    omega_tau_threshold: float
+        Threshold for using a weighted quadrature when computing the
+        :math:`\eta(\tau)` integral.
     name: str
         An optional name for the correlations.
     description: str
@@ -374,6 +393,9 @@ class CustomSD(BaseCorrelations):
             cutoff: float,
             cutoff_type: Optional[Text] = 'exponential',
             temperature: Optional[float] = 0.0,
+            epsrel: Optional[float] = BATH_EPSREL,
+            subdiv_limit: Optional[int] = BATH_SUBDIV_LIMIT,
+            omega_tau_threshold: Optional[float] = OMEGA_TAU_THRESHOLD,
             name: Optional[Text] = None,
             description: Optional[Text] = None) -> None:
         """Create a CustomFunctionSD (spectral density) object. """
@@ -409,6 +431,11 @@ class CustomSD(BaseCorrelations):
                 tmp_temperature))
         self.temperature = tmp_temperature
 
+        # integration parameters
+        self.epsrel = epsrel
+        self.subdiv_limit = subdiv_limit
+        self.omega_tau_threshold = omega_tau_threshold
+
         self._cutoff_function = \
             lambda omega: CUTOFF_DICT[self.cutoff_type](omega, self.cutoff)
         self._spectral_density = \
@@ -431,13 +458,13 @@ class CustomSD(BaseCorrelations):
 
         Parameters
         ----------
-        omega : ndarray
+        omega: ndarray
             The frequency :math:`\omega` for which we want to know the
             spectral density.
 
         Returns
         -------
-        spectral_density : ndarray
+        spectral_density: ndarray
             The resulting spectral density :math:`J(\omega)` at the frequency
             :math:`\omega`.
         """
@@ -446,8 +473,8 @@ class CustomSD(BaseCorrelations):
     def correlation(
             self,
             tau: ArrayLike,
-            epsrel: Optional[float] = INTEGRATE_EPSREL,
-            subdiv_limit: Optional[int] = SUBDIV_LIMIT,
+            epsrel: Optional[float] = None,
+            subdiv_limit: Optional[int] = None,
             matsubara: Optional[bool] = False) -> ArrayLike:
         r"""
         Auto-correlation function associated to the spectral density at the
@@ -464,18 +491,23 @@ class CustomSD(BaseCorrelations):
 
         Parameters
         ----------
-        tau : ndarray
+        tau: ndarray
             Time difference :math:`\tau`
-        epsrel : float
-            Relative error tolerance.
+        epsrel: float
+            Relative error tolerance for numerical integration.
         subdiv_limit: int
             Maximal number of interval subdivisions for numerical integration.
 
         Returns
         -------
-        correlation : ndarray
+        correlation: ndarray
             The auto-correlation function :math:`C(\tau)` at time :math:`\tau`.
         """
+        if epsrel is None:
+            epsrel = self.epsrel
+        if subdiv_limit is None:
+            subdiv_limit = self.subdiv_limit
+
         # real and imaginary part of the integrand
         if matsubara:
             tau = -1j * tau
@@ -515,48 +547,78 @@ class CustomSD(BaseCorrelations):
             integral = integral.real
         return integral
 
+
     @lru_cache(maxsize=2 ** 10, typed=False)
     def eta_function(
             self,
             tau: ArrayLike,
-            epsrel: Optional[float] = INTEGRATE_EPSREL,
-            subdiv_limit: Optional[int] = SUBDIV_LIMIT,
+            epsrel: Optional[float] = None,
+            subdiv_limit: Optional[int] = None,
+            omega_tau_threshold: Optional[float] = None,
             matsubara: Optional[bool] = False) -> ArrayLike:
         r"""
-        Auto-correlation function associated to the spectral density at the
-        given temperature :math:`T`
+        :math:`\eta` function associated to the spectral density at the
+        given temperature :math:`T` as given in [Strathearn2017]
 
         .. math::
 
-            C(\tau) = \int_0^{\infty} J(\omega) \
-                       \left[ \cos(\omega \tau) \
+            \eta(\tau) = - \int_0^{\infty} \frac{J(\omega)}{\omega^2} \
+                       \left[ ( \cos(\omega \tau) - 1 ) \
                               \coth\left( \frac{\omega}{2 T}\right) \
-                              - i \sin(\omega \tau) \right] \mathrm{d}\omega .
+                              - i ( \sin(\omega \tau) - \omega \tau ) \right] \
+                              \mathrm{d}\omega .
 
         with time difference `tau` :math:`\tau`.
 
         Parameters
         ----------
-        tau : ndarray
+        tau: ndarray
             Time difference :math:`\tau`
-        epsrel : float
-            Relative error tolerance.
+        epsrel: float
+            Relative error tolerance for numerical integration.
         subdiv_limit: int
             Maximal number of interval subdivisions for numerical integration.
+        omega_tau_threshold: float
+            Threshold for using a weighted quadrature when computing the
+            :math:`\eta(\tau)` integral.
+        matsubara: bool
+            Compute :math:`\eta(-i \tau)` instead.
 
         Returns
         -------
-        correlation : ndarray
-            The auto-correlation function :math:`C(\tau)` at time :math:`\tau`.
+        correlation: ndarray
+            The function :math:`\eta(\tau)` at time :math:`\tau`.
         """
-        # real and imaginary part of the integrand
+        if epsrel is None:
+            epsrel = self.epsrel
+        if subdiv_limit is None:
+            subdiv_limit = self.subdiv_limit
+        if omega_tau_threshold is None:
+            omega_tau_threshold = self.omega_tau_threshold
+
         if matsubara:
-            tau = -1j * tau
-        # convention is tau.imag < 0
+            return self._eta_function_matsubara(tau, epsrel, subdiv_limit)
+        return self._eta_function(
+            tau, epsrel, subdiv_limit, omega_tau_threshold)
+
+
+    def _eta_function(
+            self,
+            tau: ArrayLike,
+            epsrel: float,
+            subdiv_limit: int,
+            omega_tau_threshold: float) -> ArrayLike:
+
+        omega_cutoff = self.cutoff
+        kwargs = {'epsrel': epsrel, 'limit': subdiv_limit}
+
+        #
+        # The integrand is:
+        #
+        #   integrand = J(w)/w**2 [ (cos(wt)-1) coth(w/(2T)) - i (sin(wt)-wt) ]
+        #
+
         if self.temperature == 0.0:
-            check_true(
-                matsubara is False,
-                'Matsubara correlations only defined for temperature > 0')
             def integrand(w):
                 return self._spectral_density(w) / w ** 2 * (
                     (np.exp(-1j * w * tau) - 1) + 1j * w * tau)
@@ -574,20 +636,118 @@ class CustomSD(BaseCorrelations):
                         * (np.exp(-1j * w * tau) - 1 + 1j * w * tau)
                 return inte
 
-        integral = _complex_integral(integrand,
-                                     a=0.0,
-                                     b=self.cutoff,
-                                     epsrel=epsrel,
-                                     limit=subdiv_limit)
+        #
+        #  If tau is small, we use the default quadrature.
+        #
+
+        if tau * omega_cutoff < 1.0:
+            integral = _complex_integral(
+                integrand, a=0, b=omega_cutoff, **kwargs)
+            if self.cutoff_type!="hard":
+                integral += _complex_integral(
+                    integrand, a=omega_cutoff, b=np.inf, **kwargs)
+            return -integral
+
+        #
+        # If tau is not small, we rewrite the integrand as ...
+        #
+        #   integrand = A(w) cos(wt) - A(w) - i B(w) sin(wt) + i C(w) t
+        #
+        #           A = + J(w)/w**2 coth(w/(2T))
+        #           B = + J(w)/w**2
+        #           C = + J(w)/w
+        #
+
+        if self.temperature == 0.0:
+            def intA(w):
+                return self._spectral_density(w) / w ** 2
+        else:
+            def intA(w):
+                # this is to stop overflow
+                if np.exp(-w / self.temperature) > np.finfo(float).eps:
+                    inte = self._spectral_density(w) / w ** 2 \
+                        * 1/np.tanh(w / (2*self.temperature))
+                else:
+                    inte = self._spectral_density(w) / w ** 2
+                return inte
+
+        def intB(w):
+            return self._spectral_density(w) / w ** 2
+
+        def intC(w):
+            return self._spectral_density(w) / w
+
+        #
+        # ... then, we compute the integral in two steps ...
+        #
+        #   1. omega from 0 to omega_tilde
+        #   2. omega from omega_tilde to omega_bound
+        #
+
+        omega_tilde = min(
+            [omega_tau_threshold / (tau + np.finfo(float).eps), self.cutoff])
+        omega_bound = self.cutoff if self.cutoff_type=="hard" else np.inf
+
+        # -- step 1 --
+
+        integral = _complex_integral(
+            integrand, a=0.0, b=omega_tilde, **kwargs)
+
+        # -- step 2 --
+
+        # + A(w) cos(wt)
+        integral += integrate.quad(
+            intA, a=omega_tilde, b=omega_bound, weight='cos', wvar=tau,
+            **kwargs)[0]
+        # - A(w)
+        integral -= integrate.quad(
+            intA, a=omega_tilde, b=omega_bound, **kwargs)[0]
+        # - i B(w) sin(wt)
+        integral -= 1.0j * integrate.quad(
+            intB, a=omega_tilde, b=omega_bound, weight='sin', wvar=tau,
+            **kwargs)[0]
+        # + i C(w) t
+        integral += 1.0j * tau * integrate.quad(
+            intC, a=omega_tilde, b=omega_bound, **kwargs)[0]
+
+        return -integral
+
+    def _eta_function_matsubara(
+            self,
+            tau: ArrayLike,
+            epsrel: float,
+            subdiv_limit: int) -> ArrayLike:
+        check_true(self.temperature > 0.0,
+                'Matsubara correlations only defined for temperature > 0')
+
+        def integrand(w):
+            # this is to stop overflow
+            if np.exp(-w / self.temperature) > np.finfo(float).eps:
+                inte = self._spectral_density(w) / w ** 2 \
+                    * (((np.exp(-w * tau) \
+                            + np.exp(-(w / self.temperature - w * tau ))) \
+                        - np.exp(- w / self.temperature) - 1) \
+                    / (1 - np.exp(-w / self.temperature)) + w * tau)
+            else:
+                inte = self._spectral_density(w) / w ** 2 \
+                    * (np.exp(- w * tau) - 1 +  w * tau)
+            return inte
+
+        integral = integrate.quad(
+            integrand,
+            a=0.0,
+            b=self.cutoff,
+            epsrel=epsrel,
+            limit=subdiv_limit)[0]
 
         if self.cutoff_type != "hard":
-            integral += _complex_integral(integrand,
-                                          a=self.cutoff,
-                                          b=np.inf,
-                                          epsrel=epsrel,
-                                          limit=subdiv_limit)
-        if matsubara:
-            integral = integral.real
+            integral += integrate.quad(
+                integrand,
+                a=self.cutoff,
+                b=np.inf,
+                epsrel=epsrel,
+                limit=subdiv_limit)[0]
+
         return -integral
 
     def correlation_2d_integral(
@@ -596,8 +756,9 @@ class CustomSD(BaseCorrelations):
             time_1: float,
             time_2: Optional[float] = None,
             shape: Optional[Text] = 'square',
-            epsrel: Optional[float] = INTEGRATE_EPSREL,
-            subdiv_limit: Optional[int] = SUBDIV_LIMIT,
+            epsrel: Optional[float] = None,
+            subdiv_limit: Optional[int] = None,
+            omega_tau_threshold: Optional[float] = None,
             matsubara: Optional[bool] = False) -> complex:
         r"""
         2D integrals of the correlation function
@@ -618,30 +779,41 @@ class CustomSD(BaseCorrelations):
 
         Parameters
         ----------
-        delta : float
+        delta: float
             Length of integration intervals.
-        time_1 : float
+        time_1: float
             Lower bound of integration interval of :math:`dt'`.
-        time_2 : float
+        time_2: float
             Upper bound of integration interval of :math:`dt'` for `shape` =
             ``'rectangle'``.
-        shape : str (default = ``'square'``)
+        shape: str (default = ``'square'``)
             The shape of the 2D integral. Shapes are: {``'square'``,
             ``'upper-triangle'``, ``'rectangle'``}
-        epsrel : float
-            Relative error tolerance.
+        epsrel: float
+            Relative error tolerance for numerical integration.
         subdiv_limit: int
             Maximal number of interval subdivisions for numerical integration.
+        omega_tau_threshold: float
+            Threshold for using a weighted quadrature when computing the
+            :math:`\eta(\tau)` integral.
 
         Returns
         -------
-        integral : float
+        integral: float
             The numerical value for the two dimensional integral
             :math:`\eta_\mathrm{shape}`.
         """
+        if epsrel is None:
+            epsrel = self.epsrel
+        if subdiv_limit is None:
+            subdiv_limit = self.subdiv_limit
+        if omega_tau_threshold is None:
+            omega_tau_threshold = self.omega_tau_threshold
+
         kwargs = {
             'epsrel': epsrel,
             'subdiv_limit': subdiv_limit,
+            'omega_tau_threshold': omega_tau_threshold,
             'matsubara': matsubara}
 
         if shape == 'upper-triangle':
@@ -688,19 +860,26 @@ class PowerLawSD(CustomSD):
 
     Parameters
     ----------
-    alpha : float
+    alpha: float
         The coupling strength :math:`\alpha`.
-    zeta : float
+    zeta: float
         The exponent :math:`\zeta` (corresponds to the dimensionality of the
         environment). The environment is called *ohmic* if :math:`\zeta=1`,
         *superohmic* if :math:`\zeta>1` and *subohmic* if :math:`\zeta<1`
-    cutoff : float
+    cutoff: float
         The cutoff frequency :math:`\omega_c`.
-    cutoff_type : str (default = ``'exponential'``)
+    cutoff_type: str (default = ``'exponential'``)
         The cutoff type. Types are: {``'hard'``, ``'exponential'``,
         ``'gaussian'``}
     temperature: float
         The environment's temperature.
+    epsrel: float
+        Relative error tolerance for numerical integration.
+    subdiv_limit: int
+        Maximal number of interval subdivisions for numerical integration.
+    omega_tau_threshold: float
+        Threshold for using a weighted quadrature when computing the
+        :math:`\eta(\tau)` integral.
     name: str
         An optional name for the correlations.
     description: str
@@ -714,6 +893,9 @@ class PowerLawSD(CustomSD):
             cutoff: float,
             cutoff_type: Text = 'exponential',
             temperature: Optional[float] = 0.0,
+            epsrel: Optional[float] = BATH_EPSREL,
+            subdiv_limit: Optional[int] = BATH_SUBDIV_LIMIT,
+            omega_tau_threshold: Optional[float] = OMEGA_TAU_THRESHOLD,
             name: Optional[Text] = None,
             description: Optional[Text] = None) -> None:
         """Create a StandardSD (spectral density) object. """
@@ -747,6 +929,9 @@ class PowerLawSD(CustomSD):
                          cutoff=cutoff,
                          cutoff_type=cutoff_type,
                          temperature=temperature,
+                         epsrel=epsrel,
+                         subdiv_limit=subdiv_limit,
+                         omega_tau_threshold=omega_tau_threshold,
                          name=name,
                          description=description)
 

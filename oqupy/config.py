@@ -10,10 +10,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """
-Module to define global configuration for the time_evovling_mpo package.
+Module to define global configuration for the oqupy package.
 """
 
-from numpy import float64, complex128
+from numpy import float64, complex128, pi
 
 # Numpy datatype
 NpDtype = complex128
@@ -47,6 +47,12 @@ MAX_SYS_SAMPLES = 5000
 # default tolerances for tempo parameter guessing function
 DEFAULT_TOLERANCE = 3.9e-3
 
+# default subdiv_limit for integrating a time-dependent Liouvillian
+LIOUVILLIAN_SUBDIV_LIMIT = SUBDIV_LIMIT
+
+# default epsrel for integrating a time-dependent Liouvillian
+LIOUVILLIAN_EPSREL = INTEGRATE_EPSREL
+
 # -- PT_TEMPO -----------------------------------------------------------------
 
 # default PT-TEMPO backend configuration
@@ -79,3 +85,15 @@ TTI_TEMPO_BACKEND_CONFIG = {"itol": 1e-13}
 
 # default tolerance for degeneracy checking (how many decimals to round to)
 DEFAULT_TOLERANCE_DEGENERACY = 12
+
+
+# -- BATH_CORRELATIONS -------------------------------------------------------
+
+# default subdiv_limit for integrating bath correlations
+BATH_SUBDIV_LIMIT = SUBDIV_LIMIT
+
+# default epsrel for integrating bath correlations
+BATH_EPSREL = INTEGRATE_EPSREL
+
+# threshold for using an weighted quadratuer for the eta(tau) integral
+OMEGA_TAU_THRESHOLD = 2 * pi * 3.0

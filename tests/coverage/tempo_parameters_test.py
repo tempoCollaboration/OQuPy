@@ -59,7 +59,7 @@ def test_tempo_parameters():
     with pytest.raises(AttributeError):
         tempo_param.subdiv_limit = 256
     with pytest.raises(AttributeError):
-        del tempo_param.subdiv_limit
+        del tempo_param.liouvillian_subdiv_limit
     with pytest.raises(AttributeError):
         tempo_param.liouvillian_epsrel = 2.0e-6
     with pytest.raises(AttributeError):
