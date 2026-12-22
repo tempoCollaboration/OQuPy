@@ -31,28 +31,24 @@ def create_delta(
         tensor: ndarray,
         index_scrambling: List[int]) -> ndarray:
     """
-    Creates deltas in numpy tensor.
+    Copy a tensor onto the diagonals specified by `index_scrambling`.
 
-    .. warning::
-        This is a computationally inefficient method to perform the task.
-
-    .. todo::
-        Make it better.
-
+    Each entry names an input axis. Repeated axes must have equal indices,
+    with zero elsewhere. For example, ``[1, 0, 1]`` maps ``tensor[i, j]`` to
+    ``result[j, i, j]``. An omitted axis selects its last slice.
     """
-    tensor_shape = tensor.shape
-    a = [0]*len(tensor_shape)
-
-    ret_shape = tuple(list(tensor_shape)[i] for i in index_scrambling)
+    ret_shape = tuple(tensor.shape[i] for i in index_scrambling)
     ret_ndarray = np.zeros(ret_shape, dtype=tensor.dtype)
 
-    # emulating a do-while loop
-    do_while_condition = True
-    while do_while_condition:
-        tensor_indices = tuple(a)
-        ret_indices = tuple(a[i] for i in index_scrambling)
-        ret_ndarray[ret_indices] = tensor[tensor_indices]
-        do_while_condition = increase_list_of_index(a, tensor_shape)
+    # Reusing the same coordinate array enforces each delta. Sparse grids
+    # need only one vector per input axis, even for repeated indices.
+    indices = np.indices(tensor.shape, sparse=True)
+    target = tuple(indices[i] for i in index_scrambling)
+    # Preserve the last write of the original loop for omitted axes.
+    axes = {i % tensor.ndim for i in index_scrambling}
+    source = tuple(slice(None) if i in axes else slice(-1, None)
+                   for i in range(tensor.ndim))
+    ret_ndarray[target or Ellipsis] = tensor[source]
 
     return ret_ndarray
 
